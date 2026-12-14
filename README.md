@@ -1,2 +1,0 @@
-# seiuu.github.io
-portfolio
