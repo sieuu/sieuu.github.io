@@ -338,7 +338,7 @@ footer{text-align:center;padding:0 20px 28px;font-size:16px;color:var(--ink2)}
 <div class="bub br" id="bLaptop" style="right:35.547%;bottom:7.273%">Rendering my next idea…</div>
 <div class="bub br" id="bNotes" style="right:5.469%;bottom:67.879%">Sketch ideas!</div>
 <div id="fx"></div>
-<button class="np" id="np" aria-label="Stop the music"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Now playing: Stay Online (lofi)<span class="x" aria-hidden="true">■</span></button>
+<button class="np" id="np" aria-label="Stop the music"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="npLabel">Now playing: Stay Online (lofi)</span><span class="x" aria-hidden="true">■</span></button>
 </div>
 
 <div class="copyWrap"><div class="copy">
@@ -523,7 +523,7 @@ footer{text-align:center;padding:0 20px 28px;font-size:16px;color:var(--ink2)}
   $('hLaptop').onclick = () => { seen('hLaptop'); bump(); say('bLaptop', lapLines[li++ % lapLines.length], 2200); const [x, y] = at(850, 540); burst(x, y, 8, ['✦', '✧', '⋆'], { pop: true, color: '#F6D776', size: 1.6, stagger: 0 }); };
   // headphones -> music
   let noteTimer = 0, audio = null;
-  function setMusic(on) {
+  function setMusic(on, opts = {}) {
     music = on;
     $('head').classList.toggle('bop', on); $('worn').classList.toggle('on', on); $('phones').classList.toggle('away', on); $('np').classList.toggle('show', on);
     $('hPhones').setAttribute('aria-pressed', on);
@@ -531,15 +531,35 @@ footer{text-align:center;padding:0 20px 28px;font-size:16px;color:var(--ink2)}
     clearInterval(noteTimer);
     if (on) {
       if (!audio) { audio = new Audio('stay-online-lofi.mp3'); audio.loop = true; audio.volume = 0.65; }
-      const p = audio.play(); if (p && p.catch) p.catch(() => say('bGirl', 'The song file is missing…', 2200));
+      tryPlay();
       const [gx, gy] = at(1000, 190);
       const go = () => burst(gx + (Math.random() * 8 - 4), gy, 1, [['♪', '♫', '♬'][Math.random() * 3 | 0]], { size: 2 });
       setTimeout(go, 600); noteTimer = setInterval(go, 700);
-      setTimeout(() => say('bGirl', 'Ooh, my favourite song!', 2000), 650);
-    } else { if (audio) audio.pause(); say('bGirl', 'Back to work!', 1400); }
+      if (!opts.quiet) setTimeout(() => say('bGirl', 'Ooh, my favourite song!', 2000), 650);
+    } else { if (audio) audio.pause(); pending = false; npText(); say('bGirl', 'Back to work!', 1400); }
   }
-  $('hPhones').onclick = () => { seen('hPhones'); bump(); setMusic(!music); };
-  $('np').onclick = (e) => { e.stopPropagation(); setMusic(false); };
+  // browsers only allow sound after the visitor's first tap/click/key, so start then if needed
+  let pending = false, swallow = false;
+  const npLabel = $('npLabel');
+  function npText() { npLabel.textContent = pending ? 'Tap anywhere to play the music ♪' : 'Now playing: Stay Online (lofi)'; }
+  function tryPlay() {
+    const p = audio.play();
+    if (p && p.then) p.then(() => { pending = false; npText(); }).catch((err) => {
+      if (err && err.name === 'NotAllowedError') { pending = true; npText(); }
+      else { pending = false; npText(); say('bGirl', 'The song file is missing…', 2200); }
+    });
+  }
+  const unlock = (e) => {
+    if (!music || !pending || !audio) return;
+    if (e.target.closest && e.target.closest('#hPhones,#np')) swallow = true;   // that tap starts the song, it shouldn't also stop it
+    pending = false; npText(); tryPlay();
+  };
+  document.addEventListener('pointerdown', unlock, true);
+  document.addEventListener('keydown', unlock, true);
+  $('hPhones').onclick = () => { if (swallow) { swallow = false; return; } seen('hPhones'); bump(); setMusic(!music); };
+  $('np').onclick = (e) => { e.stopPropagation(); if (swallow) { swallow = false; return; } setMusic(false); };
+  // headphones go on as the page opens
+  setTimeout(() => { seen('hPhones'); setMusic(true, { quiet: true }); }, 700);
   // notes + flowers + sky
   $('hNotes').onclick = () => { seen('hNotes'); bump(); replay($('notes'), 'whee', 1400); say('bNotes', ['Sketch ideas!', 'Cat studies ✎', 'Plant pot concept'][Math.random() * 3 | 0], 1800); };
   const ruffle = (id) => (e) => { bump(); replay($(id), 'ruffle', 900); const [x, y] = pct(e); burst(x, y, 7, ['❀', '✿', '•'], { pop: true, color: 'var(--accent2)', size: 1.4, stagger: 0 }); };
